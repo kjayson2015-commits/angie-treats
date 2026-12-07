@@ -138,9 +138,6 @@
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </section>
 
-  <div class="or">or send directly</div>
-  <button class="mpesa-btn" id="copyNum"><span class="mp">M-Pesa</span> Copy number for Send Money</button>
-
   <div class="row">
     <a class="soft" href="https://x.com/chepkurui200" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.9 2H22l-7.2 8.2L23 22h-6.6l-5.2-6.8L5.3 22H2.2l7.7-8.8L1.8 2h6.8l4.7 6.2L18.9 2zm-1.2 18h1.7L7.4 3.9H5.6L17.7 20z"/></svg>
@@ -205,8 +202,14 @@
       if (!r.ok) throw new Error(r.error || "Couldn't send the prompt");
       show("wait", `<span class="spin"></span><span>Check your phone 📲<br>Enter your M-Pesa PIN to send <b>KSh ${amount.toLocaleString()}</b>.</span>`);
 
-      for (let i = 0; i < 24; i++) {          // ~2 minutes
-        await sleep(5000);
+      const started = Date.now();
+      let hinted = false;
+      while (Date.now() - started < 75000) {  // M-Pesa prompts expire after ~1 minute
+        await sleep(3000);
+        if (!hinted && Date.now() - started > 20000) {
+          hinted = true;
+          show("wait", `<span class="spin"></span><span>Still waiting for your PIN…<br><small>No prompt? Make sure your phone is on and unlocked, then tap send again.</small></span>`);
+        }
         const s = await post("stk-status", { checkoutRequestId: r.checkoutRequestId });
         if (s.state === "paid") {
           show("ok", `<span class="ico">🎉</span><span>Received, thank you so much! ♡<br><a href="https://x.com/intent/post?text=${encodeURIComponent("Just sent @chepkurui200 a treat 🧁♡")}" target="_blank" rel="noopener">Shout her out on X</a></span>`);
@@ -215,7 +218,7 @@
         if (s.state === "cancelled") { show("bad", '<span class="ico">🙈</span><span>The prompt was cancelled. Tap send to try again.</span>'); payBtn.disabled = false; return; }
         if (s.state === "failed") { show("bad", `<span class="ico">😕</span><span>${s.message || "Payment didn't go through."} Try again?</span>`); payBtn.disabled = false; return; }
       }
-      show("bad", '<span class="ico">⏳</span><span>No reply from your phone yet. If you paid, thank you! Otherwise tap send to try again.</span>');
+      show("bad", '<span class="ico">⏳</span><span>The prompt timed out. If you entered your PIN, thank you! Otherwise tap send to try again.</span>');
     } catch (e) {
       show("bad", `<span class="ico">😕</span><span>${e.message}</span>`);
     }
@@ -237,10 +240,6 @@
   }
 
   const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); };
-  document.getElementById("copyNum").onclick = async () => {
-    const n = "0114740505";
-    try { await navigator.clipboard.writeText(n); toast("Number copied ✓ Paste it in M-Pesa → Send Money"); } catch { toast(n); }
-  };
   document.getElementById("share").onclick = async () => {
     const url = location.href.startsWith("http") ? location.href : "https://buyangiecupcake.online";
     try { if (navigator.share) { await navigator.share({ title: "Support angie ♡", text: "Send angie a treat 🧁", url }); return; } } catch {}
