@@ -79,6 +79,10 @@
   .alt a{color:var(--ink)}
   .or{display:flex;align-items:center;gap:10px;margin:20px 0 12px;color:var(--muted);font-weight:800;font-size:13px;animation:rise .7s .42s ease both}
   .or::before,.or::after{content:"";flex:1;height:1px;background:#d6d3de}
+  .mpesa-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:none;cursor:pointer;background:#fff;border-radius:999px;padding:14px 18px;
+    font-family:inherit;font-weight:800;font-size:15px;color:var(--ink);box-shadow:0 8px 22px rgba(59,47,47,.1);transition:transform .15s;animation:rise .7s .44s ease both}
+  .mpesa-btn:hover{transform:translateY(-2px)}
+  .mpesa-btn .mp{background:#4caf50;color:#fff;border-radius:7px;padding:2px 8px;font-size:13px}
   .mpesa{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border-radius:20px;padding:14px 14px 14px 18px;
     box-shadow:0 8px 22px rgba(59,47,47,.1);text-align:left;animation:rise .7s .44s ease both}
   .mpesa small{display:block;color:var(--muted);font-weight:700;font-size:12px}
@@ -132,14 +136,10 @@
 
     <button class="cta" id="payBtn"><span class="emoji">📲</span> <span id="payLabel">Send KSh 100</span></button>
     <div class="status" id="status" role="status" aria-live="polite"></div>
-    <p class="alt">Prefer a link? <a id="cta" href="https://buymesoda.com/VpEyCbKLLCdpXASg0hCgnKUqkxg1" target="_blank" rel="noopener">Pay on BuyMeSoda ↗</a></p>
   </section>
 
   <div class="or">or send directly</div>
-  <div class="mpesa">
-    <div><small>M-Pesa · Send Money</small><span class="num" id="mpNum">0706 521 036</span></div>
-    <button id="copyNum">Copy</button>
-  </div>
+  <button class="mpesa-btn" id="copyNum"><span class="mp">M-Pesa</span> Copy number for Send Money</button>
 
   <div class="row">
     <a class="soft" href="https://x.com/chepkurui200" target="_blank" rel="noopener">
@@ -238,11 +238,11 @@
 
   const toast = msg => { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); };
   document.getElementById("copyNum").onclick = async () => {
-    const n = "0706521036";
-    try { await navigator.clipboard.writeText(n); toast("Number copied ✓"); } catch { toast(n); }
+    const n = "0114740505";
+    try { await navigator.clipboard.writeText(n); toast("Number copied ✓ Paste it in M-Pesa → Send Money"); } catch { toast(n); }
   };
   document.getElementById("share").onclick = async () => {
-    const url = location.href.startsWith("http") ? location.href : document.getElementById("cta").href;
+    const url = location.href.startsWith("http") ? location.href : "https://buyangiecupcake.online";
     try { if (navigator.share) { await navigator.share({ title: "Support angie ♡", text: "Send angie a treat 🧁", url }); return; } } catch {}
     try { await navigator.clipboard.writeText(url); toast("Link copied ✓"); } catch { toast(url); }
   };
