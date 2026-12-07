@@ -7,6 +7,11 @@ supabase/functions/
   stk-push/                     sends the PIN prompt to the supporter's phone
   stk-status/                   the page asks this "have they paid yet?"
   stk-callback/                 Safaricom reports the result here → logs it and emails you
+  _shared/pesapal.ts            Pesapal API 3.0 helpers (token, IPN, status)
+  _shared/email.ts              payment alert email (Resend)
+  card-checkout/                creates a Pesapal order → returns the secure checkout link
+  card-status/                  the page asks "did the card payment go through?"
+  card-ipn/                     Pesapal notifies us → we confirm and email you
 ```
 
 The secret keys live only in Supabase, never in `index.html`.
@@ -96,3 +101,26 @@ leave out `MPESA_PARTY_B`, which defaults to the shortcode.
 - Anyone who has the page can send a prompt to a number they type in. `MIN_AMOUNT` and
   `MAX_AMOUNT` cap the amount.
 - Never commit the consumer key, secret or passkey to GitHub.
+
+
+## Card payments (Pesapal)
+
+The **💳 Pay by card** button sends fans to **Pesapal's own secure checkout**
+(Visa, Mastercard, and M-Pesa through Pesapal). Card numbers never touch this page or our functions.
+
+1. Get your **Consumer Key** and **Consumer Secret** from the Pesapal dashboard
+   (sandbox keys for testing, live keys once your account is approved).
+2. Add them in Supabase → Edge Functions → **Secrets**:
+
+```
+PESAPAL_CONSUMER_KEY=...
+PESAPAL_CONSUMER_SECRET=...
+PESAPAL_ENV=sandbox        # change to production when live
+```
+
+3. **Verify JWT** must be **OFF** for `card-ipn`, because Pesapal can't send a Supabase token.
+   Leave it ON for `card-checkout` and `card-status`.
+
+The functions register the notification (IPN) link with Pesapal by themselves the first time
+someone pays. After a fan pays, Pesapal sends them back to buyangiecupcake.online, the page confirms
+the payment, and `card-ipn` emails kjayson2015@gmail.com.

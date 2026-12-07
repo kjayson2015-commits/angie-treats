@@ -67,6 +67,11 @@
   .in.amt{flex:0 0 120px}
   .cta{margin-top:14px;border:none;cursor:pointer}
   .cta[disabled]{opacity:.65;cursor:wait;animation:none}
+  .card-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:10px;border:2px solid #ece9f1;background:#fff;color:var(--ink);
+    border-radius:999px;padding:14px 18px;font-family:"Fredoka",system-ui,sans-serif;font-weight:700;font-size:17px;cursor:pointer;transition:transform .15s,border-color .15s}
+  .card-btn:hover{transform:translateY(-2px);border-color:var(--yolk)}
+  .card-btn[disabled]{opacity:.6;cursor:wait}
+  .card-btn .brands{font-family:"Nunito",system-ui,sans-serif;font-size:12px;font-weight:800;color:var(--muted)}
   .status{display:none;margin-top:14px;border-radius:16px;padding:14px;font-weight:700;line-height:1.45;font-size:14.5px;align-items:center;gap:12px}
   .status.show{display:flex}
   .status.wait{background:var(--sky)}
@@ -120,7 +125,7 @@
 
   <section class="pay" aria-labelledby="payTitle">
     <h2 id="payTitle">Send a treat <span class="mp">M-Pesa</span></h2>
-    <p class="hint">Pick an amount, enter your number, and approve the prompt on your phone.</p>
+    <p class="hint">Pick an amount, enter your number, and approve the M-Pesa prompt on your phone. Outside Kenya? Pay by card.</p>
 
     <div class="chips" id="chips">
       <button class="chip" data-a="50">🧁<br>50<small>KSh</small></button>
@@ -130,11 +135,12 @@
     </div>
 
     <div class="inrow">
-      <input class="in" id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" aria-label="Your M-Pesa phone number">
+      <input class="in" id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="07XX XXX XXX" aria-label="Your phone number (or email for card payments)">
       <input class="in amt" id="amount" type="number" inputmode="numeric" min="1" value="100" aria-label="Amount in KSh">
     </div>
 
     <button class="cta" id="payBtn"><span class="emoji">📲</span> <span id="payLabel">Send KSh 100</span></button>
+    <button class="card-btn" id="cardBtn">💳 Pay by card <span class="brands">Visa · Mastercard</span></button>
     <div class="status" id="status" role="status" aria-live="polite"></div>
   </section>
 
@@ -224,6 +230,55 @@
     }
     payBtn.disabled = false;
   };
+
+
+  /* ---------- Card payments (Pesapal hosted checkout) ---------- */
+  const cardBtn = $("cardBtn");
+  cardBtn.onclick = async () => {
+    const amount = Math.round(Number($("amount").value));
+    const contact = $("phone").value.trim();
+    if (!amount || amount < 10) { show("bad", '<span class="ico">☝️</span><span>Card payments start at KSh 10.</span>'); return; }
+    if (!contact) {
+      show("bad", '<span class="ico">✉️</span><span>Enter your phone number or email above so you get a receipt.</span>');
+      $("phone").focus(); return;
+    }
+    if (!API_BASE || SUPABASE_ANON_KEY.startsWith("PASTE")) { show("bad", '<span class="ico">⚙️</span><span>Card payments aren\'t connected yet.</span>'); return; }
+    cardBtn.disabled = true;
+    show("wait", '<span class="spin"></span><span>Opening secure card checkout…</span>');
+    try {
+      const r = await post("card-checkout", { amount, contact });
+      if (!r.ok || !r.redirectUrl) throw new Error(r.error || "Couldn't open card checkout");
+      try { sessionStorage.setItem("angieCardAmount", String(amount)); } catch {}
+      location.href = r.redirectUrl;   // Pesapal's page: card details are entered there, never here
+    } catch (e) {
+      show("bad", `<span class="ico">😕</span><span>${e.message}</span>`);
+      cardBtn.disabled = false;
+    }
+  };
+
+  // Pesapal sends the fan back here with ?OrderTrackingId=...
+  (async () => {
+    const q = new URLSearchParams(location.search);
+    const trackingId = q.get("OrderTrackingId");
+    if (!trackingId) return;
+    history.replaceState(null, "", location.pathname);   // tidy the address bar
+    statusEl.scrollIntoView({ behavior: "smooth", block: "center" });
+    show("wait", '<span class="spin"></span><span>Confirming your payment…</span>');
+    for (let i = 0; i < 10; i++) {
+      try {
+        const s = await post("card-status", { orderTrackingId: trackingId });
+        if (s.state === "paid") {
+          show("ok", `<span class="ico">🎉</span><span>Payment received, thank you so much! ♡<br><a href="https://x.com/intent/post?text=${encodeURIComponent("Just sent @chepkurui200 a treat 🧁♡")}" target="_blank" rel="noopener">Shout her out on X</a></span>`);
+          confetti(); return;
+        }
+        if (s.state === "failed" || s.state === "reversed") {
+          show("bad", '<span class="ico">😕</span><span>The card payment didn\'t go through. You can try again.</span>'); return;
+        }
+      } catch {}
+      await sleep(3000);
+    }
+    show("bad", '<span class="ico">⏳</span><span>We couldn\'t confirm the payment yet. If you were charged, thank you! It will still reach angie.</span>');
+  })();
 
   function confetti(){
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
